@@ -30,6 +30,17 @@ const distValue = DistributionalValue.parse(ux_string);
 const distValue = DistributionalValue.parse(ux_bytes_buffer);
 ```
 
+A program can print text right after a Ux string with no separator, and that text can start with hex digits, as in `printf("%lf%lf", a, b)`. `DistributionalValue.ux_string_length(text)` returns the number of characters the Ux string at the start of `text` takes, from `Ux` to its last Dirac delta.
+
+It reads the Ux string as one unbroken run of hex digits. It returns `null` for text that starts with anything else, or with a Ux string cut short.
+
+The header holds the Dirac delta count, and the precision follows from the length. Like `parse`, the function tries double precision first and single precision second, so eight or more hex digits per Dirac delta printed after a single precision Ux string make it count a double precision one. Pass the precision as the second argument when you know it.
+
+```javascript
+const length = DistributionalValue.ux_string_length(output.slice(output.indexOf("Ux")));
+const uxString = output.slice(output.indexOf("Ux"), output.indexOf("Ux") + length);
+```
+
 ## Plot `DistributionalValue` objects
 You can use the `PlotData` class for plotting a distributional value as a histogram with variable bin width. Its optional second argument sets the plotting resolution, and takes one of the 10 powers of 2 from 2 up to `PlotData.MAX_BINS`, exported as the `PlottingResolution` type. A resolution above what the distribution's TTR order supports is capped down to it. The TTR binning draws that many bins, and the non-uniform binning draws one bin per Dirac delta, at most half that many (2 at a resolution of 2). See [How `PlotData` bins a value](#how-plotdata-bins-a-value). We also provide the `signaloidChartMount` wrapper function to assist plotting, which you can find [here](./src/plot_wrapper.ts), to easily plot a distributional value like in the following example:
 

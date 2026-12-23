@@ -1285,6 +1285,80 @@ class DistributionalValue {
 	}
 
 	/**
+	 * Measures the Ux string at the start of a text, such as a program's
+	 * output, where other text can follow it with no separator.
+	 *
+	 * The header holds the Dirac delta count, and the precision of the
+	 * support positions follows from the length. When `double_precision` is
+	 * `null`, hex digits printed right after a single precision Ux string
+	 * can complete a double precision length, and are then counted as part
+	 * of it. Name the precision when it is known.
+	 *
+	 * @param text The text, starting at the "Ux" marker. The Ux string is
+	 * one unbroken run of hex digits. Characters after it are ignored, even
+	 * when they are hex digits.
+	 * @param double_precision Whether the support positions are doubles.
+	 * When `null`, double precision is tried first and single precision
+	 * second, as `parse` does.
+	 *
+	 * @returns The number of characters the Ux string takes, from "Ux" to
+	 * the last Dirac delta, as its Dirac delta count encodes it. `null` when
+	 * the text does not start with "Ux" followed by a complete Ux string.
+	 */
+	static ux_string_length = (
+		text: string,
+		double_precision: null | boolean = null
+	): null | number => {
+		const marker: string = "Ux";
+
+		if (!text.startsWith(marker)) {
+			return null;
+		}
+
+		let hex_digits: number = 0;
+		const scan_hex_digits = (limit: number): void => {
+			while (
+				hex_digits < limit
+				&& marker.length + hex_digits < text.length
+				&& HEX_DIGITS.includes(text[marker.length + hex_digits])
+			) {
+				hex_digits++;
+			}
+		};
+
+		/*
+		 * Hex digits per field: 2 (repr) + 16 (samples) + 16 (mean) then
+		 * 8 (count), and 32 or 24 per Dirac delta (position + mass).
+		 */
+		const count_offset: number = 2 + 16 + 16;
+		const header_digits: number = count_offset + 8;
+		scan_hex_digits(header_digits);
+		if (hex_digits < header_digits) {
+			return null;
+		}
+
+		const start: number = marker.length + count_offset;
+		const UR_order: number = Number.parseInt(text.slice(start, start + 8), 16);
+		if (UR_order > 10000) {
+			return null;
+		}
+
+		const precisions: Array<boolean> = double_precision === null
+			? [true, false]
+			: [double_precision];
+
+		for (const double of precisions) {
+			const digits: number = header_digits + (UR_order * ((double ? 16 : 8) + 16));
+			scan_hex_digits(digits);
+			if (hex_digits >= digits) {
+				return marker.length + digits;
+			}
+		}
+
+		return null;
+	}
+
+	/**
 	 * Calculates the distance between the mean values of this `DistributionalValue`
 	 * and another `DistributionalValue`.
 	 *
